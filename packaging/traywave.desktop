@@ -1,9 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=TrayWave
-Comment=System tray radio player
+GenericName=Internet Radio
+Comment=Internet radio player in your system tray
 Exec=traywave
 Icon=traywave
 Terminal=false
-Categories=Audio;AudioVideo;Player;
+Categories=AudioVideo;Audio;Player;Qt;
+Keywords=radio;stream;music;tray;
 StartupNotify=false
+X-GNOME-Autostart-enabled=true
