@@ -23,7 +23,7 @@ optdepends=(
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 # For a new tag: `updpkgsums && makepkg --printsrcinfo > .SRCINFO`
-sha256sums=('SKIP')
+sha256sums=('374ccde4fc74ff00c5f077284c295cf7faf6b6e60ec52f2c846eb15fffc019cd')
 
 build() {
   # GitHub names the folder after the repository (TrayWave-0.4.2)
