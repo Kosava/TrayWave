@@ -1,13 +1,14 @@
 # Maintainer: Alen <keri.alen@gmail.com>
 #
-# Lokalni paket: PKGBUILD stoji u korenu projekta (traywave-cpp/).
+# Lokalni paket iz ovog foldera. AUR paket (izdanje sa GitHub-a) je u packaging/aur/traywave/.
 # Build:    makepkg -si
 # Ponovo:   makepkg -sfi   (-f prepisuje postojeci paket)
 pkgname=traywave
 pkgver=0.4.2
 pkgrel=1
 pkgdesc="Internet radio player in your system tray (Qt6/C++)"
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
+url="https://github.com/Kosava/TrayWave"
 license=('MIT')
 depends=(
   'qt6-base'               # Widgets, Network, DBus (SNI tray + skrol)
@@ -15,6 +16,7 @@ depends=(
   'qt6-multimedia-ffmpeg'  # backend za QMediaPlayer (bez njega nema zvuka)
   'qt6-svg'
   'layer-shell-qt'         # tray meni/popup na Wayland-u (labwc, sway, Hyprland...)
+  'wayland'
 )
 makedepends=('cmake' 'ninja')
 optdepends=(
@@ -33,8 +35,5 @@ build() {
 
 package() {
   DESTDIR="$pkgdir" cmake --install build
-  install -Dm644 "$startdir/AUDIT.md" "$pkgdir/usr/share/doc/$pkgname/AUDIT.md"
-  if [[ -f "$startdir/LICENSE" ]]; then
-    install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  fi
+  install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
