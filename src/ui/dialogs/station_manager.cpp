@@ -343,6 +343,16 @@ void StationManagerTab::updateButtonStates()
     m_removeCatBtn->setEnabled(!m_currentCategory.isEmpty());
 }
 
+bool StationManagerTab::saveChanges()
+{
+    if (m_manager->saveStations())
+        return true;
+    loadCategories(m_currentCategory, m_currentStationIndex);
+    QMessageBox::warning(m_settingsDialog, "Save failed",
+                         "Could not save stations. Changes were reverted.");
+    return false;
+}
+
 void StationManagerTab::addCategory()
 {
     bool ok;
@@ -351,7 +361,7 @@ void StationManagerTab::addCategory()
     if (!ok || name.isEmpty())
         return;
     if (m_manager->addCategory(name)) {
-        m_manager->saveStations();
+        if (!saveChanges()) return;
         loadCategories(name);   // odmah selektuj novu kategoriju
     } else {
         QMessageBox::warning(m_settingsDialog, "Error", "Category already exists!");
@@ -370,9 +380,8 @@ void StationManagerTab::removeCategory()
             neighbour = m_categoriesList->item(row - 1);
         const QString next = neighbour ? neighbour->data(Qt::UserRole).toString() : QString();
         const QString removed = current->data(Qt::UserRole).toString();
-        m_currentCategory = next;   // saveStations() -> stationsChanged -> loadCategories(m_currentCategory)
         m_manager->removeCategory(removed);
-        m_manager->saveStations();
+        if (!saveChanges()) return;
         loadCategories(next);
     }
 }
@@ -387,7 +396,7 @@ void StationManagerTab::addStation()
     if (dlg.exec() == QDialog::Accepted) {
         const auto v = dlg.getValues();
         m_manager->addStation(v.category, v.name, v.url);
-        m_manager->saveStations();
+        if (!saveChanges()) return;
         loadCategories(v.category, m_manager->stations.value(v.category).size() - 1);
     }
 }
@@ -416,7 +425,7 @@ void StationManagerTab::editStation()
     } else {
         m_manager->updateStation(m_currentCategory, index, v.name, v.url);
     }
-    m_manager->saveStations();
+    if (!saveChanges()) return;
     loadCategories(v.category, newRow);
 }
 
@@ -428,7 +437,7 @@ void StationManagerTab::removeStation()
     if (!nameItem) return;
     if (confirm(m_settingsDialog, QStringLiteral("Remove \u201C%1\u201D?").arg(nameItem->text()))) {
         m_manager->removeStation(m_currentCategory, index);
-        m_manager->saveStations();
+        if (!saveChanges()) return;
         const int remaining = m_manager->stations.value(m_currentCategory).size();
         loadCategories(m_currentCategory, qMin(index, remaining - 1));
     }

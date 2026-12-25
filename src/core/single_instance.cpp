@@ -1,5 +1,6 @@
 #include "single_instance.h"
 #include <QLocalServer>
+#include <QDeadlineTimer>
 #include <QLocalSocket>
 #include <QStandardPaths>
 #include <QDir>
@@ -24,21 +25,25 @@ QString SingleInstance::socketPath()
     return dir + QStringLiteral("/traywave.sock");
 }
 
-bool SingleInstance::sendToRunning(const QString &command, int timeoutMs)
+SingleInstance::Delivery SingleInstance::sendToRunning(const QString &command, int timeoutMs)
 {
     const QString path = socketPath();
     if (path.isEmpty())
-        return false;
+        return Delivery::NoServer;
     QLocalSocket socket;
     socket.connectToServer(path);
     if (!socket.waitForConnected(timeoutMs))
-        return false;   // niko ne slusa -> mi smo prva instanca
+        return Delivery::NoServer;
 
-    socket.write(command.toUtf8() + '\n');
-    socket.waitForBytesWritten(timeoutMs);
-    socket.waitForReadyRead(timeoutMs);   // sacekaj "ok" da komanda ne bi bila izgubljena
-    socket.disconnectFromServer();
-    return true;
+    const QByteArray line = command.toUtf8() + '\n';
+    if (socket.write(line) != line.size())
+        return Delivery::Failed;
+    QDeadlineTimer deadline(timeoutMs);
+    while (!socket.canReadLine()) {
+        if (deadline.hasExpired() || !socket.waitForReadyRead(deadline.remainingTime()))
+            return Delivery::Failed;
+    }
+    return socket.readLine() == "ok\n" ? Delivery::Confirmed : Delivery::Failed;
 }
 
 bool SingleInstance::listen()
@@ -69,22 +74,22 @@ bool SingleInstance::listen()
     connect(m_server, &QLocalServer::newConnection, this, [this]() {
         while (QLocalSocket *client = m_server->nextPendingConnection()) {
             connect(client, &QLocalSocket::disconnected, client, &QObject::deleteLater);
+            client->setReadBufferSize(4097);
             connect(client, &QLocalSocket::readyRead, this, [this, client]() {
-                // Komande su kratke ("volume-up"); klijent koji salje bez kraja
-                // reda ne sme da puni memoriju
-                if (client->bytesAvailable() > 4096 && !client->canReadLine()) {
-                    qCWarning(lcInstance) << "Dropping client: oversized command";
+                if (client->bytesAvailable() > 4096) {
                     client->abort();
                     return;
                 }
                 while (client->canReadLine()) {
-                    const QByteArray line = client->readLine().trimmed();   // <= 4096, provereno gore
-                    if (line.isEmpty() || line.size() > 64)
-                        continue;   // komande su kratke; sve ostalo je smece
+                    const QByteArray line = client->readLine().trimmed();
+                    if (line.isEmpty() || line.size() > 64) {
+                        client->abort();
+                        return;
+                    }
                     emit commandReceived(QString::fromUtf8(line));
+                    client->write("ok\n");
+                    client->flush();
                 }
-                client->write("ok\n");
-                client->flush();
             });
         }
     });

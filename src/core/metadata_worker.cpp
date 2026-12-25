@@ -211,7 +211,7 @@ MetadataWorker::StreamResult MetadataWorker::readStream(QAbstractSocket *sock, c
         const QUrl target = loc.hasMatch() ? QUrl(baseUrl).resolved(QUrl(loc.captured(1))) : QUrl();
         if (isHttpUrl(target)) {
             redirectUrl = target.toString();
-            qCDebug(lcMetadata) << "Redirect ->" << redirectUrl;
+            qCDebug(lcMetadata) << "Redirect ->" << target.host();
             return StreamResult::Redirect;
         }
     }
@@ -299,7 +299,7 @@ void MetadataWorker::run()
 {
     QString url = m_url;
     int redirects = 0;
-    qCDebug(lcMetadata) << "MetadataWorker started for:" << url;
+    qCDebug(lcMetadata) << "MetadataWorker started for:" << QUrl(url).host();
 
     while (keepRunning()) {
         int pauseMs = 3000;

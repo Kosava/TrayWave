@@ -32,6 +32,13 @@ AudioEngine::AudioEngine(QObject *parent)
     connect(m_player, &QMediaPlayer::mediaStatusChanged,
             this, &AudioEngine::onMediaStatusChanged);
 
+    m_resumeTimer.setSingleShot(true);
+    connect(&m_resumeTimer, &QTimer::timeout, this, [this] {
+        if (currentStation.isEmpty() && m_config.get("resume_last_station", true).toBool()
+            && m_config.get("was_playing", false).toBool())
+            playLast(true);
+    });
+
     m_retryTimer.setSingleShot(true);
     connect(&m_retryTimer, &QTimer::timeout, this, &AudioEngine::retryCurrent);
 
@@ -74,6 +81,13 @@ void AudioEngine::flushVolumeSave()
 
 void AudioEngine::play(const QString &url, const QString &stationName, const QString &bitrate)
 {
+    startStream(url, stationName, bitrate, false);
+}
+
+void AudioEngine::startStream(const QString &url, const QString &stationName,
+                              const QString &bitrate, bool preserveMute)
+{
+    m_resumeTimer.stop();
     // Radio = samo http/https. Bez ovoga bi zapis u stations.json/config-u
     // (ili lose napravljena stanica) mogao da pusti file://, ffmpeg "concat:" i sl.
     const QUrl parsed(url);
@@ -84,6 +98,11 @@ void AudioEngine::play(const QString &url, const QString &stationName, const QSt
         return;
     }
 
+    // Ponovno pustanje istog live stream-a zahteva novu vezu, ne seek.
+    if (m_player->source() == parsed) {
+        currentStation.clear();
+        m_player->setSource(QUrl());
+    }
     currentUrl = url;
     m_retryTimer.stop();
     m_retryCount = 0;
@@ -103,12 +122,14 @@ void AudioEngine::play(const QString &url, const QString &stationName, const QSt
 
     // Stanje se postavlja PRE setSource(): greska moze stici sinhrono, a
     // onPlayerError() tada mora da zna koja se stanica pustala
-    currentStation = stationName;
+    currentStation = stationName.isEmpty() ? parsed.host() : stationName;
     currentBitrate = bitrate;
     currentSong.clear();
     currentArtist.clear();
-    m_player->setSource(QUrl(url));
+    m_player->setSource(parsed);
+    if (currentStation.isEmpty()) return;
     m_player->play();
+    if (currentStation.isEmpty()) return;
 
     QJsonObject lastStation;
     lastStation["name"] = stationName;
@@ -117,7 +138,7 @@ void AudioEngine::play(const QString &url, const QString &stationName, const QSt
     m_config.set("last_station", lastStation);
     m_config.set("was_playing", true);
 
-    if (m_muted) {
+    if (m_muted && !preserveMute) {
         m_muted = false;
         m_audio->setMuted(false);
         m_config.set("muted", false);   // inace sledece pokretanje krece utisano
@@ -129,6 +150,7 @@ void AudioEngine::play(const QString &url, const QString &stationName, const QSt
 
 void AudioEngine::stop()
 {
+    m_resumeTimer.stop();
     const bool wasReconnecting = m_retryTimer.isActive();
     m_retryTimer.stop();
     m_retryCount = 0;
@@ -161,14 +183,19 @@ bool AudioEngine::hasLastStation() const
     return !m_config.getLastStation().value("url").toString().isEmpty();
 }
 
-bool AudioEngine::playLast()
+void AudioEngine::scheduleResume()
+{
+    m_resumeTimer.start(1500);
+}
+
+bool AudioEngine::playLast(bool preserveMute)
 {
     const QJsonObject last = m_config.getLastStation();
     const QString url = last.value("url").toString();
     if (url.isEmpty())
         return false;
-    play(url, last.value("name").toString(url),
-         last.value("bitrate").toString(QStringLiteral("128 kbps")));
+    startStream(url, last.value("name").toString(url),
+                last.value("bitrate").toString(QStringLiteral("128 kbps")), preserveMute);
     return true;
 }
 

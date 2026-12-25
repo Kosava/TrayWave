@@ -39,5 +39,7 @@ signals:
 
 private:
     QString m_stationsFile;
+    StationMap m_saved;
+    bool m_writable = true;
     StationMap getDefaultStations() const;
 };

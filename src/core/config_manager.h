@@ -18,6 +18,8 @@ public:
     // Atomicno cuvanje (QSaveFile) sa pravima 600
     static bool writeJsonFile(const QString &path, const QByteArray &json);
 
+    static bool backupCorruptFile(const QString &path);
+
     QVariant get(const QString &key, const QVariant &defaultValue = {}) const;
     void set(const QString &key, const QVariant &value);
     bool contains(const QString &key) const { return m_config.contains(key); }
@@ -32,6 +34,7 @@ public:
     QJsonObject getLastStation() const;
 
 private:
+    bool m_writable = true;
     QString m_configFile;
     QJsonObject m_config;
     QJsonObject m_defaultConfig;

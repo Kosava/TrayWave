@@ -34,7 +34,7 @@ void GeneralSettingsTab::initUi()
     m_sleepQuit = new QCheckBox("Quit application when timer expires");
     m_sleepQuit->setEnabled(false);
 
-    connect(m_sleepEnable, &QCheckBox::stateChanged, this, &GeneralSettingsTab::updateSleepControls);
+    connect(m_sleepEnable, &QCheckBox::toggled, this, &GeneralSettingsTab::updateSleepControls);
 
     sleepLayout->addWidget(m_sleepEnable);
     sleepLayout->addLayout(minLayout);
@@ -66,9 +66,8 @@ void GeneralSettingsTab::initUi()
     );
 }
 
-void GeneralSettingsTab::updateSleepControls(int state)
+void GeneralSettingsTab::updateSleepControls(bool enabled)
 {
-    bool enabled = (state == Qt::Checked);
     m_sleepMinutes->setEnabled(enabled);
     m_sleepQuit->setEnabled(enabled);
 }
@@ -80,7 +79,7 @@ void GeneralSettingsTab::loadSleepTimerState()
         m_sleepEnable->setChecked(true);
         m_sleepMinutes->setValue(info.value("minutes_set").toInt());
         m_sleepQuit->setChecked(info.value("quit_on_expire").toBool());
-        updateSleepControls(Qt::Checked);
+        updateSleepControls(true);
     }
 }
 

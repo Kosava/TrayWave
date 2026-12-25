@@ -88,10 +88,7 @@ TrayWave::TrayWave(QObject *parent)
     if (cfg->get("resume_last_station", true).toBool()
         && cfg->get("was_playing", false).toBool()
         && m_engine.hasLastStation()) {
-        QTimer::singleShot(1500, this, [this]() {
-            if (m_engine.currentStation.isEmpty())
-                m_engine.playLast();
-        });
+        m_engine.scheduleResume();
     }
 }
 

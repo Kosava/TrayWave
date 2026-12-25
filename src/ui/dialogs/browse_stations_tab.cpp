@@ -524,7 +524,10 @@ void BrowseStationsTab::addSelected()
     }
 
     m_manager->addStation(category, s.name, s.url);
-    m_manager->saveStations();   // -> stationsChanged -> meni i Stations tab se osvezavaju
+    if (!m_manager->saveStations()) {
+        setStatus("Could not save stations. Changes were reverted.", true);
+        return;
+    }
     m_client->registerClick(s.uuid);
     setStatus(QStringLiteral("✓ Added “%1” to %2").arg(s.name, MenuBuilder::stripEmojiPrefix(category)));
 }

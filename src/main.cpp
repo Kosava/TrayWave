@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 #include <QCommandLineParser>
 #include <QTimer>
+#include <QLockFile>
 #include "core/single_instance.h"
 #include "ui/tray_main.h"
 
@@ -53,8 +54,13 @@ int main(int argc, char *argv[])
         }
 
         // Vec radi? Prosledi komandu i izadji (nema druge ikonice i drugog radija)
-        if (SingleInstance::sendToRunning(command))
+        const auto delivery = SingleInstance::sendToRunning(command);
+        if (delivery == SingleInstance::Delivery::Confirmed)
             return 0;
+        if (delivery == SingleInstance::Delivery::Failed) {
+            qWarning() << "TrayWave did not acknowledge the command";
+            return 1;
+        }
         if (command == QLatin1String("quit"))
             return 0;   // nema sta da se gasi
     }
@@ -71,7 +77,20 @@ int main(int argc, char *argv[])
     app.setQuitOnLastWindowClosed(false);
 
     SingleInstance instance;
-    instance.listen();
+    const QString socketPath = SingleInstance::socketPath();
+    if (socketPath.isEmpty()) {
+        qWarning() << "Private runtime directory unavailable, CLI disabled";
+    } else {
+        // Serijalizuj proveru i uklanjanje zaostalog socketa tokom starta.
+        QLockFile startup(socketPath + ".lock");
+        if (!startup.tryLock(1500))
+            return 1;
+        const auto delivery = SingleInstance::sendToRunning(command);
+        if (delivery == SingleInstance::Delivery::Confirmed)
+            return 0;
+        if (delivery == SingleInstance::Delivery::Failed || !instance.listen())
+            return 1;
+    }
 
     TrayWave tray;
     QObject::connect(&instance, &SingleInstance::commandReceived, &tray, &TrayWave::handleCommand);

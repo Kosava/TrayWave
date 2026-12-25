@@ -64,6 +64,16 @@ On Arch you can also build a package from this checkout: `makepkg -si` in the pr
 GNOME has no tray of its own: install the *AppIndicator and KStatusNotifierItem Support* extension
 (`gnome-shell-extension-appindicator` on Arch).
 
+## Tests
+
+Requires Qt Test, Python 3.9+ and the Qt FFmpeg backend. Tests use temporary profiles, local Unix sockets and a silent HTTP stream on loopback.
+
+```sh
+cmake -S . -B build -G Ninja -DBUILD_TESTING=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
 ## Usage
 
 Start `traywave` from the application menu or a terminal, or add it to your session's autostart. A

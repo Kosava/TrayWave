@@ -14,8 +14,8 @@ public:
 
     // $XDG_RUNTIME_DIR/traywave.sock (po korisniku)
     static QString socketPath();
-    // true = postoji pokrenuta instanca i primila je komandu
-    static bool sendToRunning(const QString &command, int timeoutMs = 1500);
+    enum class Delivery { NoServer, Confirmed, Failed };
+    static Delivery sendToRunning(const QString &command, int timeoutMs = 1500);
 
     bool listen();
 

@@ -21,36 +21,45 @@ StationsManager::StationsManager(QObject *parent)
 bool StationsManager::loadStations()
 {
     QFile file(m_stationsFile);
-    if (file.exists() && file.open(QIODevice::ReadOnly)) {
-        QJsonParseError error;
-        auto doc = QJsonDocument::fromJson(file.readAll(), &error);
-        file.close();
-
-        if (error.error == QJsonParseError::NoError && doc.isObject()) {
-            stations.clear();
-            const QJsonObject obj = doc.object();
-            for (auto it = obj.begin(); it != obj.end(); ++it) {
-                StationList list;
-                const QJsonArray arr = it.value().toArray();
-                for (const auto &s : arr) {
-                    const QJsonObject so = s.toObject();
-                    if (so.contains("name") && so.contains("url"))
-                        list.append({so["name"].toString(), so["url"].toString()});
-                }
-                // Prazne kategorije se cuvaju (ranije su nestajale posle restarta,
-                // pa "Add Category" bez stanica nije prezivljavao)
-                stations[it.key()] = list;
-            }
-            return true;
-        }
-        qCWarning(lcStations) << "Stations file corrupted, loading defaults:" << error.errorString();
-        // Sacuvaj ostecen fajl da korisnik ne izgubi podatke
-        QFile::copy(m_stationsFile, m_stationsFile + ".corrupt");
+    if (!file.exists()) {
+        m_writable = true;
+        stations = m_saved = getDefaultStations();
+        return saveStations();
     }
 
-    stations = getDefaultStations();
-    saveStations();
-    return true;
+    // Ne prepisuj fajl koji nismo uspeli da procitamo ili sacuvamo.
+    m_writable = false;
+    if (!file.open(QIODevice::ReadOnly)) {
+        qCWarning(lcStations) << "Cannot read stations" << file.errorString();
+        return false;
+    }
+    const auto doc = QJsonDocument::fromJson(file.readAll());
+    if (file.error() != QFileDevice::NoError)
+        return false;
+    file.close();
+
+    StationMap loaded;
+    bool valid = doc.isObject();
+    const auto obj = doc.object();
+    for (auto it = obj.begin(); it != obj.end(); ++it) {
+        if (!it.value().isArray()) valid = false;
+        auto &list = loaded[it.key()];
+        const auto entries = it.value().toArray();
+        for (const auto &entry : entries) {
+            const auto station = entry.toObject();
+            if (!station["name"].isString() || !station["url"].isString()) {
+                valid = false;
+                continue;
+            }
+            list.append({station["name"].toString(), station["url"].toString()});
+        }
+    }
+    if (!valid && !ConfigManager::backupCorruptFile(m_stationsFile))
+        return false;
+    m_writable = true;
+    // Zadrzi ispravne stanice i kada je deo dokumenta ostecen.
+    stations = m_saved = doc.isObject() ? loaded : getDefaultStations();
+    return valid || saveStations();
 }
 
 bool StationsManager::saveStations()
@@ -63,8 +72,11 @@ bool StationsManager::saveStations()
         obj[it.key()] = arr;
     }
 
-    if (!ConfigManager::writeJsonFile(m_stationsFile, QJsonDocument(obj).toJson(QJsonDocument::Indented)))
+    if (!m_writable || !ConfigManager::writeJsonFile(m_stationsFile, QJsonDocument(obj).toJson())) {
+        stations = m_saved;
         return false;
+    }
+    m_saved = stations;
     emit stationsChanged();
     return true;
 }

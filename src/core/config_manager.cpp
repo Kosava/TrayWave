@@ -1,5 +1,6 @@
 #include "config_manager.h"
 #include <QDir>
+#include <QUuid>
 #include <QFile>
 #include <QSaveFile>
 #include <QJsonDocument>
@@ -59,7 +60,10 @@ bool ConfigManager::writeJsonFile(const QString &path, const QByteArray &json)
         qCWarning(lcConfig) << "Cannot write" << path << file.errorString();
         return false;
     }
-    file.write(json);
+    if (file.write(json) != json.size()) {
+        qCWarning(lcConfig) << "Incomplete write" << path << file.errorString();
+        return false;
+    }
     if (!file.commit()) {
         qCWarning(lcConfig) << "Cannot commit" << path << file.errorString();
         return false;
@@ -67,6 +71,17 @@ bool ConfigManager::writeJsonFile(const QString &path, const QByteArray &json)
     // QSaveFile zadrzava prava postojeceg fajla -> eksplicitno 600 posle commit-a
     QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     return true;
+}
+
+bool ConfigManager::backupCorruptFile(const QString &path)
+{
+    QString backup = path + ".corrupt";
+    if (QFile::exists(backup))
+        backup += "." + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    if (QFile::copy(path, backup))
+        return true;
+    qCWarning(lcConfig) << "Backup failed, disabling writes to" << path;
+    return false;
 }
 
 void ConfigManager::loadConfig()
@@ -78,15 +93,21 @@ void ConfigManager::loadConfig()
         return;
 
     if (!file.open(QIODevice::ReadOnly)) {
+        m_writable = false;
         qCWarning(lcConfig) << "Cannot read config file:" << file.errorString();
         return;
     }
 
     QJsonParseError error;
     auto doc = QJsonDocument::fromJson(file.readAll(), &error);
+    if (file.error() != QFileDevice::NoError) {
+        m_writable = false;
+        return;
+    }
     file.close();
 
-    if (error.error != QJsonParseError::NoError) {
+    if (error.error != QJsonParseError::NoError || !doc.isObject()) {
+        m_writable = backupCorruptFile(m_configFile);
         qCWarning(lcConfig) << "Config file corrupted, using defaults:" << error.errorString();
         return;
     }
@@ -101,6 +122,7 @@ void ConfigManager::loadConfig()
 
 void ConfigManager::saveConfig()
 {
+    if (!m_writable) return;
     writeJsonFile(m_configFile, QJsonDocument(m_config).toJson(QJsonDocument::Indented));
 }
 

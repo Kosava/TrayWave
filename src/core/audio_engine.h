@@ -19,7 +19,8 @@ public:
     // Zaustavlja bez brisanja "was_playing" -> sledece pokretanje nastavlja stanicu
     void stopForShutdown();
     // Pusta poslednju sacuvanu stanicu; false ako je nema
-    bool playLast();
+    bool playLast(bool preserveMute = false);
+    void scheduleResume();
     bool hasLastStation() const;
 
     void setVolume(int value);
@@ -80,6 +81,9 @@ private slots:
     void updateSleepDisplay();
 
 private:
+    void startStream(const QString &url, const QString &stationName,
+                     const QString &bitrate, bool preserveMute);
+    QTimer m_resumeTimer;
     ConfigManager m_config;
     QAudioOutput *m_audio;
     QMediaPlayer *m_player;

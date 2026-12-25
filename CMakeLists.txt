@@ -127,3 +127,18 @@ if(EXISTS ${RES}/icons/traywave-playing.png)
 endif()
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/packaging/traywave.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
+option(BUILD_TESTING "Build TrayWave tests" OFF)
+include(CTest)
+if(BUILD_TESTING)
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
+    find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+    add_executable(core_tests tests/core_tests.cpp
+        src/core/config_manager.cpp src/core/stations_manager.cpp src/core/text_sanitize.cpp)
+    target_include_directories(core_tests PRIVATE src/core)
+    target_link_libraries(core_tests PRIVATE Qt6::Test Qt6::Gui)
+    add_test(NAME core COMMAND core_tests)
+    add_test(NAME integration COMMAND Python3::Interpreter
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/integration.py $<TARGET_FILE:traywave>)
+    set_tests_properties(core integration PROPERTIES TIMEOUT 60)
+endif()

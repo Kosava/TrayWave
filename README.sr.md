@@ -63,6 +63,16 @@ Na Arch-u možeš i da napraviš paket iz ovog foldera: `makepkg -si` u korenu p
 GNOME nema svoj tray: instaliraj dodatak *AppIndicator and KStatusNotifierItem Support*
 (`gnome-shell-extension-appindicator` na Arch-u).
 
+## Testiranje
+
+Potrebni su Qt Test, Python 3.9+ i Qt FFmpeg backend. Testovi koriste privremene profile, lokalne Unix sokete i HTTP strim sa tišinom na adresi 127.0.0.1.
+
+```sh
+cmake -S . -B build -G Ninja -DBUILD_TESTING=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
 ## Korišćenje
 
 Pokreni `traywave` iz menija aplikacija ili terminala, ili ga dodaj u autostart sesije. Drugo

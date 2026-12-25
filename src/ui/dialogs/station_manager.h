@@ -45,6 +45,7 @@ private:
     int m_currentStationIndex = -1;
     void initUi();
     // Ponovo ucitava listu i vraca selekciju (ranije je uvek skakalo na prvu kategoriju)
+    bool saveChanges();
     void loadCategories(const QString &selectCategory = {}, int selectRow = -1);
     void selectStationRow(int row);
     void updateButtonStates();

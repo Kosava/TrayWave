@@ -24,5 +24,5 @@ private:
     void loadSleepTimerState();
 
 private slots:
-    void updateSleepControls(int state);
+    void updateSleepControls(bool enabled);
 };
